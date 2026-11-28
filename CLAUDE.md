@@ -15,6 +15,7 @@ The backend is Go (`app/ytsoar`). It has three programs: `api`, `worker` and `sa
 - `app/ytsoar/tests/integration`: integration tests of the API, the worker and the sandbox with a real Postgres.
 - `app/ytsoar/db`: SQL queries (`queries/`), migrations (`migrations/`) and the generated code.
 - `app/connectors`: connectors that playbook steps call.
+- `app/agent`: the agent service (Python, FastAPI + LangGraph). It reads YTSoar only through the MCP tools at `/api/v1/mcp`, and it keeps its chats in its own Postgres. Run `uv run ruff check . && uv run pytest` in `app/agent`.
 
 ## Working rules
 

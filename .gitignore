@@ -1,6 +1,8 @@
 .env
 .venv
 __pycache__
+.ruff_cache
+.pytest_cache
 coverage.out
 /tmp
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
