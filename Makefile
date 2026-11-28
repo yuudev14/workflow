@@ -23,6 +23,10 @@ dev:
 		make migrate harness-deps && \
 		NODE_PATH=$$PWD/internal/adapters/runtimes/localexec/harness/node_modules exec air
 
+# Postgres runs docker/postgres-init only on an empty volume. Run this once on an old volume.
+agent-db:
+		docker compose -f ./docker/dev.docker-compose.yml exec -T ytsoar_postgres psql -U postgres < ./docker/postgres-init/agent.sql
+
 start-dev:
 		docker compose -f ./docker/dev.docker-compose.yml up -d && \
 		cd ./app/frontend && \

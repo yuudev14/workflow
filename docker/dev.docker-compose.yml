@@ -21,6 +21,7 @@ services:
       - ytsoar
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
   ytsoar_keycloak:
     image: quay.io/keycloak/keycloak:26.2
     container_name: ytsoar_keycloak
@@ -105,6 +106,26 @@ services:
       ytsoar_postgres:
         condition: service_healthy
       ytsoar_mailpit:
+        condition: service_started
+  # No published port: only the api reaches the agent. Set ANTHROPIC_API_KEY in your shell.
+  ytsoar_agent:
+    build: ../app/agent
+    image: ytsoar/agent:dev
+    container_name: ytsoar_agent
+    command: ["uvicorn", "--factory", "agent.app:main", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    volumes:
+      - ../app/agent/agent:/app/agent
+    environment:
+      - AGENT_MODEL=anthropic:claude-sonnet-5-5
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - YTSOAR_API_URL=http://ytsoar_api:8080
+      - AGENT_DATABASE_URL=postgresql://ytsoar_agent:password@ytsoar_postgres:5432/ytsoar_agent
+    networks:
+      - ytsoar
+    depends_on:
+      ytsoar_postgres:
+        condition: service_healthy
+      ytsoar_api:
         condition: service_started
   ytsoar_nginx:
     build: ../app/nginx
