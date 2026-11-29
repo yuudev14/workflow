@@ -40,11 +40,23 @@ type OpenRecord struct {
 	ID   string `json:"id" binding:"required,uuid"`
 }
 
-// ChatPayload is the body that the agent reads, so the agent never sees a bad request.
+// ChatPayload is what the UI sends.
 type ChatPayload struct {
 	ThreadID string      `json:"thread_id" binding:"required,uuid"`
 	Message  string      `json:"message" binding:"required,max=8000"`
 	Context  *OpenRecord `json:"context"`
+}
+
+// agentRequest is what the agent reads. The agent keeps nothing, so it gets the history.
+type agentRequest struct {
+	Message string         `json:"message"`
+	History []agentMessage `json:"history"`
+	Context *OpenRecord    `json:"context,omitempty"`
+}
+
+type agentMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
 }
 
 func (h *AgentHandler) RegisterRoutes(
@@ -53,6 +65,7 @@ func (h *AgentHandler) RegisterRoutes(
 ) {
 	route.POST("agent/chat", requirePermission(domain.ModuleAgent, domain.ActionExecute), h.Chat)
 	route.GET("agent/threads", requirePermission(domain.ModuleAgent, domain.ActionRead), h.ListThreads)
+	route.GET("agent/threads/:thread_id", requirePermission(domain.ModuleAgent, domain.ActionRead), h.GetThread)
 }
 
 func (h *AgentHandler) ListThreads(c *gin.Context) {
@@ -76,6 +89,26 @@ func (h *AgentHandler) ListThreads(c *gin.Context) {
 	response.ResponseSuccess(list)
 }
 
+func (h *AgentHandler) GetThread(c *gin.Context) {
+	response := rest.Response{C: c}
+
+	threadID, ok := pathUUID(c, "thread_id")
+	if !ok {
+		return
+	}
+	user, ok := middleware.CurrentUser(c)
+	if !ok {
+		response.ResponseError(http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	thread, err := h.threads.Get(c.Request.Context(), user.ID, threadID)
+	if err != nil {
+		response.Fail(h.logger, err)
+		return
+	}
+	response.ResponseSuccess(thread)
+}
+
 func (h *AgentHandler) Chat(c *gin.Context) {
 	response := rest.Response{C: c}
 
@@ -94,11 +127,23 @@ func (h *AgentHandler) Chat(c *gin.Context) {
 		response.ResponseError(http.StatusBadRequest, "thread_id must be a uuid")
 		return
 	}
-	body, err := json.Marshal(payload)
+
+	// a chat without its history would answer without its context, so a failure stops the chat
+	history, err := h.threads.History(c.Request.Context(), user.ID, threadID)
 	if err != nil {
 		response.Fail(h.logger, err)
 		return
 	}
+	earlier := make([]agentMessage, len(history))
+	for i, message := range history {
+		earlier[i] = agentMessage{Role: message.Role, Content: message.Content}
+	}
+	body, err := json.Marshal(agentRequest{Message: payload.Message, History: earlier, Context: payload.Context})
+	if err != nil {
+		response.Fail(h.logger, err)
+		return
+	}
+
 	accessToken, err := h.tokens.IssueAccessToken(user)
 	if err != nil {
 		response.Fail(h.logger, err)
@@ -111,9 +156,11 @@ func (h *AgentHandler) Chat(c *gin.Context) {
 	}
 	defer stream.Close()
 
-	// the list must not stop a chat, so a failed save is only logged
-	if err := h.threads.Touch(c.Request.Context(), user.ID, threadID, payload.Message); err != nil {
-		h.logger.Errorw("could not save the chat session", "err", err)
+	// the list must not stop a chat, so a failed save is only logged. The reply is then not saved.
+	saved := true
+	if err := h.threads.Begin(c.Request.Context(), user.ID, threadID, payload.Message); err != nil {
+		saved = false
+		h.logger.Errorw("could not save the chat message", "err", err)
 	}
 
 	c.Header("Content-Type", "text/event-stream")
@@ -121,10 +168,12 @@ func (h *AgentHandler) Chat(c *gin.Context) {
 	c.Header("X-Accel-Buffering", "no")
 	c.Status(http.StatusOK)
 
+	var collector replyCollector
 	buf := make([]byte, 4096)
 	for {
 		n, err := stream.Read(buf)
 		if n > 0 {
+			_, _ = collector.Write(buf[:n])
 			// a write error means the browser left, so return to stop the agent
 			if _, werr := c.Writer.Write(buf[:n]); werr != nil {
 				return
@@ -134,12 +183,27 @@ func (h *AgentHandler) Chat(c *gin.Context) {
 		if err == nil {
 			continue
 		}
+		if err == io.EOF {
+			h.saveReply(c, user.ID, threadID, &collector, saved)
+			return
+		}
 		// the status is sent already, so a broken stream can only end with an error event
-		if err != io.EOF && c.Request.Context().Err() == nil {
+		if c.Request.Context().Err() == nil {
 			h.logger.Errorw("agent stream failed", "err", err)
 			_, _ = c.Writer.WriteString("event: error\ndata: {\"message\":\"the assistant failed\"}\n\n")
 			c.Writer.Flush()
 		}
 		return
+	}
+}
+
+// saveReply keeps the answer only when the stream ended with a done event.
+func (h *AgentHandler) saveReply(c *gin.Context, userID, threadID uuid.UUID, collector *replyCollector, saved bool) {
+	reply, done := collector.Reply()
+	if !saved || !done {
+		return
+	}
+	if err := h.threads.Reply(context.WithoutCancel(c.Request.Context()), userID, threadID, reply); err != nil {
+		h.logger.Errorw("could not save the chat reply", "err", err)
 	}
 }

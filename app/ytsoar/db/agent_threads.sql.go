@@ -11,6 +11,94 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addAgentMessage = `-- name: AddAgentMessage :exec
+INSERT INTO agent_messages (user_id, thread_id, role, content)
+VALUES ($1, $2, $3, $4)
+`
+
+type AddAgentMessageParams struct {
+	UserID   pgtype.UUID `json:"user_id"`
+	ThreadID pgtype.UUID `json:"thread_id"`
+	Role     string      `json:"role"`
+	Content  string      `json:"content"`
+}
+
+func (q *Queries) AddAgentMessage(ctx context.Context, arg AddAgentMessageParams) error {
+	_, err := q.db.Exec(ctx, addAgentMessage,
+		arg.UserID,
+		arg.ThreadID,
+		arg.Role,
+		arg.Content,
+	)
+	return err
+}
+
+const getAgentThread = `-- name: GetAgentThread :one
+SELECT thread_id, title, created_at, updated_at FROM agent_threads
+WHERE user_id = $1 AND thread_id = $2
+`
+
+type GetAgentThreadParams struct {
+	UserID   pgtype.UUID `json:"user_id"`
+	ThreadID pgtype.UUID `json:"thread_id"`
+}
+
+type GetAgentThreadRow struct {
+	ThreadID  pgtype.UUID      `json:"thread_id"`
+	Title     string           `json:"title"`
+	CreatedAt pgtype.Timestamp `json:"created_at"`
+	UpdatedAt pgtype.Timestamp `json:"updated_at"`
+}
+
+func (q *Queries) GetAgentThread(ctx context.Context, arg GetAgentThreadParams) (GetAgentThreadRow, error) {
+	row := q.db.QueryRow(ctx, getAgentThread, arg.UserID, arg.ThreadID)
+	var i GetAgentThreadRow
+	err := row.Scan(
+		&i.ThreadID,
+		&i.Title,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listAgentMessages = `-- name: ListAgentMessages :many
+SELECT role, content, created_at FROM agent_messages
+WHERE user_id = $1 AND thread_id = $2
+ORDER BY id
+`
+
+type ListAgentMessagesParams struct {
+	UserID   pgtype.UUID `json:"user_id"`
+	ThreadID pgtype.UUID `json:"thread_id"`
+}
+
+type ListAgentMessagesRow struct {
+	Role      string           `json:"role"`
+	Content   string           `json:"content"`
+	CreatedAt pgtype.Timestamp `json:"created_at"`
+}
+
+func (q *Queries) ListAgentMessages(ctx context.Context, arg ListAgentMessagesParams) ([]ListAgentMessagesRow, error) {
+	rows, err := q.db.Query(ctx, listAgentMessages, arg.UserID, arg.ThreadID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAgentMessagesRow
+	for rows.Next() {
+		var i ListAgentMessagesRow
+		if err := rows.Scan(&i.Role, &i.Content, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertAgentThread = `-- name: UpsertAgentThread :exec
 INSERT INTO agent_threads (user_id, thread_id, title)
 VALUES ($1, $2, $3)

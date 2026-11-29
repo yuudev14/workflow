@@ -42,6 +42,20 @@ func (m *MockThreadRepository) EXPECT() *MockThreadRepositoryMockRecorder {
 	return m.recorder
 }
 
+// AddMessage mocks base method.
+func (m *MockThreadRepository) AddMessage(ctx context.Context, userID, threadID uuid.UUID, role, content string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AddMessage", ctx, userID, threadID, role, content)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AddMessage indicates an expected call of AddMessage.
+func (mr *MockThreadRepositoryMockRecorder) AddMessage(ctx, userID, threadID, role, content any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddMessage", reflect.TypeOf((*MockThreadRepository)(nil).AddMessage), ctx, userID, threadID, role, content)
+}
+
 // Count mocks base method.
 func (m *MockThreadRepository) Count(ctx context.Context, userID uuid.UUID) (int, error) {
 	m.ctrl.T.Helper()
@@ -57,6 +71,21 @@ func (mr *MockThreadRepositoryMockRecorder) Count(ctx, userID any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Count", reflect.TypeOf((*MockThreadRepository)(nil).Count), ctx, userID)
 }
 
+// Get mocks base method.
+func (m *MockThreadRepository) Get(ctx context.Context, userID, threadID uuid.UUID) (domain.AgentThread, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", ctx, userID, threadID)
+	ret0, _ := ret[0].(domain.AgentThread)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Get indicates an expected call of Get.
+func (mr *MockThreadRepositoryMockRecorder) Get(ctx, userID, threadID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockThreadRepository)(nil).Get), ctx, userID, threadID)
+}
+
 // List mocks base method.
 func (m *MockThreadRepository) List(ctx context.Context, userID uuid.UUID, offset, limit int) ([]domain.AgentThread, error) {
 	m.ctrl.T.Helper()
@@ -70,6 +99,21 @@ func (m *MockThreadRepository) List(ctx context.Context, userID uuid.UUID, offse
 func (mr *MockThreadRepositoryMockRecorder) List(ctx, userID, offset, limit any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockThreadRepository)(nil).List), ctx, userID, offset, limit)
+}
+
+// Messages mocks base method.
+func (m *MockThreadRepository) Messages(ctx context.Context, userID, threadID uuid.UUID) ([]domain.AgentMessage, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Messages", ctx, userID, threadID)
+	ret0, _ := ret[0].([]domain.AgentMessage)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Messages indicates an expected call of Messages.
+func (mr *MockThreadRepositoryMockRecorder) Messages(ctx, userID, threadID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Messages", reflect.TypeOf((*MockThreadRepository)(nil).Messages), ctx, userID, threadID)
 }
 
 // Upsert mocks base method.

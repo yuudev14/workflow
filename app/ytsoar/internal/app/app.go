@@ -139,7 +139,7 @@ func NewAPI(ctx context.Context, cfg config.Config, appLogger logger.Logger, poo
 
 	scheduleHandler := handlers.NewScheduleHandler(appLogger, schedules.NewService(
 		appLogger, repository.NewScheduleRepositoryImpl(appLogger, queries, pool), orchestrator, playbookService, txManager))
-	agentThreadService := agentthreads.NewService(repository.NewAgentThreadRepositoryImpl(appLogger, queries, pool))
+	agentThreadService := agentthreads.NewService(repository.NewAgentThreadRepositoryImpl(appLogger, queries, pool), txManager)
 	agentHandler := handlers.NewAgentHandler(appLogger, authService, agent.NewClient(cfg.AgentURL), agentThreadService)
 	mcpHandler := mcp.NewHandler(appLogger, mcp.Services{
 		Auth:      authService,

@@ -17,18 +17,25 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// agentCall is what the fake agent got: the token and the body of one request.
+type agentCall struct {
+	token string
+	body  J
+}
+
 var (
-	agentTokens  = make(chan string, 8)
+	agentCalls   = make(chan agentCall, 8)
 	agentRelease = make(chan struct{}, 1)
 )
 
 // fakeAgent speaks the SSE of the agent service. It holds "done" until the test releases it,
 // so a test can see if the proxy flushes each event. The message "down" breaks the connection.
+// The message "cut" ends the stream with no done event.
 func fakeAgent() *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body J
 		_ = json.NewDecoder(r.Body).Decode(&body)
-		agentTokens <- strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		agentCalls <- agentCall{token: strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), body: body}
 
 		if body["message"] == "down" {
 			conn, _, _ := w.(http.Hijacker).Hijack()
@@ -38,6 +45,9 @@ func fakeAgent() *httptest.Server {
 		w.Header().Set("Content-Type", "text/event-stream")
 		fmt.Fprint(w, "event: token\ndata: {\"text\":\"hi\"}\n\n")
 		w.(http.Flusher).Flush()
+		if body["message"] == "cut" {
+			return
+		}
 		select {
 		case <-agentRelease:
 			fmt.Fprint(w, "event: done\ndata: {}\n\n")
@@ -96,7 +106,7 @@ func TestAgentChat(t *testing.T) {
 			require.NoError(t, err)
 			assert.Contains(t, string(rest), "event: done")
 
-			agentToken := <-agentTokens
+			agentToken := (<-agentCalls).token
 			assert.NotEqual(t, c.token, agentToken)
 			forwarded := anonymous(t)
 			forwarded.token = agentToken
@@ -105,22 +115,29 @@ func TestAgentChat(t *testing.T) {
 
 		t.Run("returns 502 when the agent is down", func(t *testing.T) {
 			admin(t).expect(t, http.StatusBadGateway, http.MethodPost, path, chatBody("down"))
-			<-agentTokens
+			<-agentCalls
 		})
 	})
 }
 
-// chatOnce sends one chat that the fake agent finishes at once, and reads the whole stream.
-func chatOnce(t *testing.T, c *client, threadID, message string) {
+// chatOnce sends one chat that the fake agent finishes at once, reads the whole stream, and
+// returns what the fake agent got.
+func chatOnce(t *testing.T, c *client, threadID, message string) agentCall {
 	t.Helper()
 	agentRelease <- struct{}{}
+	return chatStream(t, c, threadID, message)
+}
+
+// chatStream sends one chat and reads the stream to its end.
+func chatStream(t *testing.T, c *client, threadID, message string) agentCall {
+	t.Helper()
 	var buf bytes.Buffer
 	require.NoError(t, json.NewEncoder(&buf).Encode(J{"thread_id": threadID, "message": message}))
 	res := c.send(t, http.MethodPost, "/api/v1/agent/chat", &buf, "application/json")
 	require.Equal(t, http.StatusOK, res.StatusCode)
 	_, _ = io.Copy(io.Discard, res.Body)
 	res.Body.Close()
-	<-agentTokens
+	return <-agentCalls
 }
 
 func TestAgentThreads(t *testing.T) {
@@ -170,9 +187,60 @@ func TestAgentThreads(t *testing.T) {
 			user := newAgentUser(t)
 
 			user.expect(t, http.StatusBadGateway, http.MethodPost, "/api/v1/agent/chat", chatBody("down"))
-			<-agentTokens
+			<-agentCalls
 
 			assert.EqualValues(t, 0, user.get(t, path).(J)["total"])
+		})
+	})
+}
+
+func TestAgentThread(t *testing.T) {
+	base := "/api/v1/agent/threads/"
+	newAgentUser := func(t *testing.T) *client {
+		roleID := admin(t).create(t, "/api/v1/roles", J{"name": unique("role"), "permissions": J{"agent": []string{"read", "execute"}}})["id"].(string)
+		_, user := newUser(t, roleID)
+		return user
+	}
+
+	t.Run("GET /api/v1/agent/threads/:thread_id", func(t *testing.T) {
+		t.Run("returns the messages and sends them to the agent as the history", func(t *testing.T) {
+			user, thread := newAgentUser(t), uuid.NewString()
+			first := chatOnce(t, user, thread, "first question")
+			second := chatOnce(t, user, thread, "second question")
+
+			assert.Equal(t, []any{}, first.body["history"])
+			assert.Equal(t, []any{
+				J{"role": "user", "content": "first question"},
+				J{"role": "assistant", "content": "hi"},
+			}, second.body["history"])
+			assert.Equal(t, "second question", second.body["message"])
+
+			detail := user.get(t, base+thread).(J)
+			assert.Equal(t, "first question", detail["title"])
+			var roles []string
+			for _, message := range detail["messages"].([]any) {
+				roles = append(roles, message.(J)["role"].(string))
+			}
+			assert.Equal(t, []string{"user", "assistant", "user", "assistant"}, roles)
+		})
+
+		t.Run("saves the question and no reply when the stream ends with no done event", func(t *testing.T) {
+			user, thread := newAgentUser(t), uuid.NewString()
+			chatStream(t, user, thread, "cut")
+
+			messages := user.get(t, base+thread).(J)["messages"].([]any)
+			require.Len(t, messages, 1)
+			assert.Equal(t, "user", messages[0].(J)["role"])
+		})
+
+		t.Run("returns 404 for the chat of another user and 400 for a bad id", func(t *testing.T) {
+			user, other, thread := newAgentUser(t), newAgentUser(t), uuid.NewString()
+			chatOnce(t, user, thread, "private")
+
+			other.expectAll(t, []request{
+				{"another user", http.MethodGet, base + thread, nil, http.StatusNotFound},
+				{"id is not a uuid", http.MethodGet, base + "x", nil, http.StatusBadRequest},
+			})
 		})
 	})
 }
