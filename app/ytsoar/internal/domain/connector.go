@@ -11,6 +11,30 @@ import (
 // fields reach the frontend unchanged
 type ConnectorInfo map[string]any
 
+// EnabledOperations returns the operations that the editor offers.
+func (info ConnectorInfo) EnabledOperations() []map[string]any {
+	var operations []map[string]any
+	items, _ := info["operations"].([]any)
+	for _, item := range items {
+		operation, _ := item.(map[string]any)
+		if enabled, ok := operation["enabled"].(bool); ok && !enabled {
+			continue
+		}
+		operations = append(operations, operation)
+	}
+	return operations
+}
+
+// OperationKey is the value that the editor saves in task.operation: the annotation, or the
+// name when the annotation is missing. They differ in some connectors.
+func OperationKey(operation map[string]any) string {
+	if annotation, _ := operation["annotation"].(string); annotation != "" {
+		return annotation
+	}
+	name, _ := operation["operation"].(string)
+	return name
+}
+
 // ConnectorRecord is the audit and control row in Postgres for each uploaded connector.
 // The filesystem tree is still the source of truth for execution. This row keeps the
 // provenance (zip checksum, uploader) and the disable flag.

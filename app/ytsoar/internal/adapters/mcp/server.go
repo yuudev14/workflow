@@ -245,4 +245,52 @@ func (h *handler) addTools(srv *server.MCPServer) {
 			summary["tasks"] = rows
 			return summary, nil
 		})
+
+	addTool(h, srv, "list_connectors", "List the connectors and their operations. Use it to pick the connector and the operation of a playbook step.", domain.ModuleConnectors,
+		func(ctx context.Context, _ emptyIn) (any, error) {
+			infos, err := h.Connectors.GetConnectors(ctx)
+			if err != nil {
+				return nil, err
+			}
+			rows := make([]J, 0, len(infos))
+			for _, info := range infos {
+				operations := []J{}
+				for _, operation := range info.EnabledOperations() {
+					operations = append(operations, J{
+						"operation":   domain.OperationKey(operation),
+						"title":       operation["title"],
+						"description": operation["description"],
+					})
+				}
+				rows = append(rows, J{"id": info["id"], "name": info["name"], "operations": operations})
+			}
+			return rows, nil
+		})
+
+	addTool(h, srv, "get_operation", "Get one operation of a connector: its parameters (name, type, required) and its output.", domain.ModuleConnectors,
+		func(ctx context.Context, in getOperationIn) (any, error) {
+			info, err := h.Connectors.GetConnector(ctx, in.ConnectorID)
+			if err != nil {
+				return nil, err
+			}
+			for _, operation := range info.EnabledOperations() {
+				if domain.OperationKey(operation) == in.Operation {
+					return operation, nil
+				}
+			}
+			return nil, apperr.New(apperr.NotFound, "operation not found")
+		})
+
+	addTool(h, srv, "validate_playbook_graph", "Check a playbook graph before it is shown to the user. It returns every error, so fix them all and call it again.", domain.ModulePlaybooks,
+		func(ctx context.Context, in validateGraphIn) (any, error) {
+			infos, err := h.Connectors.GetConnectors(ctx)
+			if err != nil {
+				return nil, err
+			}
+			errs := domain.ValidateGraph(in.Nodes, in.Edges, in.Handles, domain.NewCatalog(infos))
+			if errs == nil {
+				errs = []string{}
+			}
+			return J{"valid": len(errs) == 0, "errors": errs}, nil
+		})
 }

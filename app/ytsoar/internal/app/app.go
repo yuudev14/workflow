@@ -142,11 +142,12 @@ func NewAPI(ctx context.Context, cfg config.Config, appLogger logger.Logger, poo
 	agentThreadService := agentthreads.NewService(repository.NewAgentThreadRepositoryImpl(appLogger, queries, pool), txManager)
 	agentHandler := handlers.NewAgentHandler(appLogger, authService, agent.NewClient(cfg.AgentURL), agentThreadService)
 	mcpHandler := mcp.NewHandler(appLogger, mcp.Services{
-		Auth:      authService,
-		Alerts:    alertService,
-		Incidents: incidentService,
-		Playbooks: playbookService,
-		Tasks:     taskService,
+		Auth:       authService,
+		Alerts:     alertService,
+		Incidents:  incidentService,
+		Playbooks:  playbookService,
+		Tasks:      taskService,
+		Connectors: connectorService,
 	})
 	routerConfig := api.RouterConfig{
 		CORSOrigins: cfg.CORSOrigins,
