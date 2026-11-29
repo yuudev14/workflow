@@ -108,7 +108,8 @@ services:
         condition: service_healthy
       ytsoar_mailpit:
         condition: service_started
-  # No published port: only the api reaches the agent. Set ANTHROPIC_API_KEY in your shell.
+  # No published port: only the api reaches the agent. The model and its key come from
+  # app/agent/.env (copy .env.sample).
   ytsoar_agent:
     build: ../app/agent
     image: ytsoar/agent:dev
@@ -116,9 +117,11 @@ services:
     command: ["uvicorn", "--factory", "main:main", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     volumes:
       - ../app/agent:/app
+    # not required: without the file, the agent uses its default model and has no key
+    env_file:
+      - path: ../app/agent/.env
+        required: false
     environment:
-      - AGENT_MODEL=anthropic:claude-sonnet-5-5
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - YTSOAR_API_URL=http://ytsoar_api:8080
       - AGENT_DATABASE_URL=postgresql://ytsoar_agent:password@ytsoar_postgres:5432/ytsoar_agent
     networks:
