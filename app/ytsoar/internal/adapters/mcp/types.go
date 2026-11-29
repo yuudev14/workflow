@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yuudev14/ytsoar/internal/application/alerts"
+	"github.com/yuudev14/ytsoar/internal/application/connectors"
 	"github.com/yuudev14/ytsoar/internal/application/incidents"
 	"github.com/yuudev14/ytsoar/internal/application/playbooks"
 	"github.com/yuudev14/ytsoar/internal/application/tasks"
@@ -30,11 +31,12 @@ type Authenticator interface {
 }
 
 type Services struct {
-	Auth      Authenticator
-	Alerts    *alerts.Service
-	Incidents *incidents.Service
-	Playbooks playbooks.PlaybookService
-	Tasks     tasks.TaskService
+	Auth       Authenticator
+	Alerts     *alerts.Service
+	Incidents  *incidents.Service
+	Playbooks  playbooks.PlaybookService
+	Tasks      tasks.TaskService
+	Connectors connectors.ConnectorService
 }
 
 type handler struct {
@@ -66,6 +68,19 @@ type listRunsIn struct {
 	ModuleType string `json:"module_type,omitempty" jsonschema_description:"alert or incident, use it with record_id"`
 	RecordID   string `json:"record_id,omitempty" jsonschema_description:"only runs against this alert or incident"`
 	Limit      int    `json:"limit,omitempty" jsonschema_description:"rows to return, 20 by default, 50 at most"`
+}
+
+type emptyIn struct{}
+
+type getOperationIn struct {
+	ConnectorID string `json:"connector_id" jsonschema_description:"the connector id, from list_connectors"`
+	Operation   string `json:"operation" jsonschema_description:"the operation value, from list_connectors"`
+}
+
+type validateGraphIn struct {
+	Nodes   []domain.GraphNode                      `json:"nodes" jsonschema_description:"the steps. The start step is named start and has no connector"`
+	Edges   map[string][]string                     `json:"edges" jsonschema_description:"the name of a step to the names of the next steps"`
+	Handles map[string]map[string]domain.EdgeHandle `json:"handles,omitempty" jsonschema_description:"source step name, then destination step name, to the edge handle. A condition step needs source_handle: a case id or else"`
 }
 
 // The views embed the service detail and hide its timeline, because a timeline is long and
