@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 from contextlib import asynccontextmanager
@@ -10,7 +11,11 @@ from langchain_core.outputs import ChatGenerationChunk
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 
-from agent.app import Deps, Unauthorized, create_app
+from chat.service import Assistant, ChatService
+from core.dependencies.services import Services
+from core.exceptions.errors import YTSoarUnavailable
+from core.ytsoar import YTSoarClient
+from main import create_app
 
 ALERT_ID = str(uuid.uuid4())
 
@@ -50,27 +55,27 @@ def list_alerts() -> str:
     return '[{"title": "Phishing email to the CFO"}]'
 
 
-def make_client(replies, *, whoami=None):
-    model = FakeModel(messages=iter(replies), prompts=[])
+class FakeYTSoar:
+    def __init__(self, down=False):
+        self.down = down
 
-    async def load_tools(token):
+    async def tools(self, token):
+        if self.down:
+            raise YTSoarUnavailable()
         return [get_alert, list_alerts]
 
-    async def default_whoami(token):
-        if token != "good":
-            raise Unauthorized()
-        return "user-1"
+
+def make_client(replies, *, down=False):
+    model = FakeModel(messages=iter(replies), prompts=[])
+    ytsoar = FakeYTSoar(down)
+    chat = ChatService(ytsoar, Assistant(model))
+    services = Services(ytsoar=ytsoar, chat=chat, checkpointer=InMemorySaver())
 
     @asynccontextmanager
-    async def deps():
-        yield Deps(
-            model=model,
-            load_tools=load_tools,
-            whoami=whoami or default_whoami,
-            checkpointer=InMemorySaver(),
-        )
+    async def live():
+        yield services
 
-    return TestClient(create_app(deps)), model
+    return TestClient(create_app(live)), model
 
 
 def chat(client, body, token="good"):
@@ -89,22 +94,16 @@ def call_tool(name):
     return AIMessage("", tool_calls=[{"name": name, "args": {}, "id": "call-1"}])
 
 
-@pytest.fixture
-def thread_id():
-    return str(uuid.uuid4())
-
-
 def test_health():
     client, _ = make_client([])
     with client:
         assert client.get("/health").json() == {"status": "ok"}
 
 
-def test_chat_streams_tokens_tools_and_done(thread_id):
+def test_chat_streams_tokens_tools_and_done():
     client, model = make_client([call_tool("list_alerts"), AIMessage("There is one alert.")])
     with client:
-        body = {"thread_id": thread_id, "message": "What is open?"}
-        body["context"] = {"type": "alert", "id": ALERT_ID}
+        body = {"message": "What is open?", "context": {"type": "alert", "id": ALERT_ID}}
         response, events = chat(client, body)
 
     assert response.status_code == 200
@@ -116,48 +115,40 @@ def test_chat_streams_tokens_tools_and_done(thread_id):
     assert "Phishing email to the CFO" in system
 
 
-def test_chat_rejects_a_missing_or_bad_token(thread_id):
+def test_chat_rejects_a_missing_token():
     client, _ = make_client([])
     with client:
-        body = {"thread_id": thread_id, "message": "hi"}
-        assert client.post("/chat", json=body).status_code == 401
-        assert chat(client, body, token="bad")[0].status_code == 401
+        assert client.post("/chat", json={"message": "hi"}).status_code == 401
 
 
-def test_chat_returns_502_when_ytsoar_is_down(thread_id):
-    async def whoami(token):
-        raise ConnectionError("down")
-
-    client, _ = make_client([], whoami=whoami)
+def test_chat_returns_502_when_ytsoar_is_down():
+    client, _ = make_client([], down=True)
     with client:
-        response, _ = chat(client, {"thread_id": thread_id, "message": "hi"})
+        response, _ = chat(client, {"message": "hi"})
     assert response.status_code == 502
 
 
-def test_chat_sends_an_error_event_when_the_record_cannot_load(thread_id):
+def test_chat_sends_an_error_event_when_the_record_cannot_load():
     client, _ = make_client([AIMessage("never")])
     with client:
-        body = {"thread_id": thread_id, "message": "hi"}
-        body["context"] = {"type": "alert", "id": str(uuid.uuid4())}
+        body = {"message": "hi", "context": {"type": "alert", "id": str(uuid.uuid4())}}
         _, events = chat(client, body)
     assert events == [("error", {"message": "could not load the open alert"})]
 
 
-def test_chat_keeps_the_history_of_each_user_apart(thread_id):
-    users = iter(["user-1", "user-1", "user-2"])
-
-    async def whoami(token):
-        return next(users)
-
-    client, model = make_client(
-        [AIMessage("one"), AIMessage("two"), AIMessage("three")], whoami=whoami
-    )
+def test_chat_gives_the_model_the_history_and_the_new_message_in_order():
+    client, model = make_client([AIMessage("two")])
+    history = [{"role": "user", "content": "first"}, {"role": "assistant", "content": "one"}]
     with client:
-        for message in ["first", "second", "third"]:
-            chat(client, {"thread_id": thread_id, "message": message})
+        chat(client, {"message": "second", "history": history})
 
-    def humans(prompt):
-        return [m.content for m in prompt if m.type == "human"]
+    prompt = [(m.type, m.content) for m in model.prompts[0] if m.type != "system"]
+    assert prompt == [("human", "first"), ("ai", "one"), ("human", "second")]
 
-    assert humans(model.prompts[1]) == ["first", "second"]
-    assert humans(model.prompts[2]) == ["third"]
+
+def test_ytsoar_client_turns_a_connection_error_into_unavailable():
+    # nothing listens on this port
+    client = YTSoarClient("http://127.0.0.1:9/api/v1/mcp")
+
+    with pytest.raises(YTSoarUnavailable):
+        asyncio.run(client.tools("token"))
