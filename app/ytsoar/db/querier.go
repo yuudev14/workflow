@@ -11,6 +11,7 @@ import (
 )
 
 type Querier interface {
+	AddAgentMessage(ctx context.Context, arg AddAgentMessageParams) error
 	ClearDefaultConnectorConfig(ctx context.Context, connectorID string) error
 	CountUsersWithRole(ctx context.Context, name string) (int64, error)
 	CreateAuthProvider(ctx context.Context, arg CreateAuthProviderParams) (AuthProvider, error)
@@ -44,6 +45,7 @@ type Querier interface {
 	FailUnfinishedTaskHistory(ctx context.Context, arg FailUnfinishedTaskHistoryParams) ([]TaskHistory, error)
 	// the join drops the keys of a deactivated user, so deactivation stops them at once
 	GetActiveAPIKeyByHash(ctx context.Context, keyHash string) (GetActiveAPIKeyByHashRow, error)
+	GetAgentThread(ctx context.Context, arg GetAgentThreadParams) (GetAgentThreadRow, error)
 	GetAlertById(ctx context.Context, id pgtype.UUID) (Alert, error)
 	GetAlertNoteById(ctx context.Context, id pgtype.UUID) (AlertNote, error)
 	GetAuthProviderByID(ctx context.Context, id pgtype.UUID) (AuthProvider, error)
@@ -83,6 +85,7 @@ type Querier interface {
 	InsertTeamRole(ctx context.Context, arg InsertTeamRoleParams) error
 	InsertUserRole(ctx context.Context, arg InsertUserRoleParams) error
 	ListAPIKeys(ctx context.Context, userID pgtype.UUID) ([]ListAPIKeysRow, error)
+	ListAgentMessages(ctx context.Context, arg ListAgentMessagesParams) ([]ListAgentMessagesRow, error)
 	ListAlertEvents(ctx context.Context, alertID pgtype.UUID) ([]ListAlertEventsRow, error)
 	ListAlertNotes(ctx context.Context, alertID pgtype.UUID) ([]ListAlertNotesRow, error)
 	ListAuthProviders(ctx context.Context) ([]AuthProvider, error)
@@ -140,6 +143,8 @@ type Querier interface {
 	UpdateTaskStatus(ctx context.Context, arg UpdateTaskStatusParams) (TaskHistory, error)
 	UpdateTeam(ctx context.Context, arg UpdateTeamParams) (Team, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error)
+	// A known session keeps its first title and only moves up the list.
+	UpsertAgentThread(ctx context.Context, arg UpsertAgentThreadParams) error
 	// Dedup lives in the unique partial index alerts_open_fingerprint_idx, so the
 	// ON CONFLICT predicate must repeat that index's WHERE verbatim to target it.
 	// xmax is 0 only on a freshly inserted row, which is how the caller tells a new
