@@ -48,9 +48,12 @@ class Assistant:
         self.model = model
         self.checkpointer = checkpointer
 
-    async def history(self, user_id: str, thread_id: UUID) -> list[Message]:
+    # None means the user has no saved chat with this id
+    async def history(self, user_id: str, thread_id: UUID) -> list[Message] | None:
         saved = await self.checkpointer.aget_tuple(thread_config(user_id, thread_id))
-        messages = saved.checkpoint["channel_values"].get("messages", []) if saved else []
+        if saved is None:
+            return None
+        messages = saved.checkpoint["channel_values"].get("messages", [])
         # a turn that only calls a tool has no text, so it is not a message for the reader
         return [
             Message(role="user" if m.type == "human" else "assistant", text=str(m.text))
@@ -86,13 +89,11 @@ class Assistant:
 
 
 class ChatService:
-    def __init__(self, ytsoar, threads, assistant: Assistant):
+    def __init__(self, ytsoar, assistant: Assistant):
         self.ytsoar = ytsoar
-        self.threads = threads
         self.assistant = assistant
 
-    # not a generator: the tools and the thread are ready before the stream starts
+    # not a generator: the tools are ready before the stream starts
     async def chat(self, user_id: str, token: str, request: ChatRequest) -> AsyncIterator[dict]:
         tools = await self.ytsoar.tools(token)
-        await self.threads.touch(user_id, request.thread_id, request.message)
         return self.assistant.stream(tools, user_id, request)

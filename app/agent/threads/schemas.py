@@ -1,15 +1,7 @@
-from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-
-
-class Thread(BaseModel):
-    thread_id: UUID
-    title: str
-    created_at: datetime
-    updated_at: datetime
 
 
 class Message(BaseModel):
@@ -17,5 +9,6 @@ class Message(BaseModel):
     text: str
 
 
-class ThreadDetail(Thread):
+class ThreadMessages(BaseModel):
+    thread_id: UUID
     messages: list[Message]

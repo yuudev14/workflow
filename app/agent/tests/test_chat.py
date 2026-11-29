@@ -1,9 +1,7 @@
 import asyncio
 import json
-import os
 import uuid
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -13,42 +11,15 @@ from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.outputs import ChatGenerationChunk
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
-from psycopg_pool import AsyncConnectionPool
 
 from chat.service import Assistant, ChatService
 from core.dependencies.services import Services
 from core.exceptions.errors import Unauthorized, YTSoarUnavailable
 from core.ytsoar import YTSoarClient
 from main import create_app
-from threads.repository import ThreadRepository
-from threads.schemas import Thread
 from threads.service import ThreadService
 
 ALERT_ID = str(uuid.uuid4())
-
-
-class MemoryThreads:
-    """Keeps the sessions in a dict, with a clock that moves one second on each write."""
-
-    def __init__(self):
-        self.rows: dict[tuple[str, uuid.UUID], Thread] = {}
-        self.ticks = 0
-
-    async def touch(self, user_id, thread_id, message):
-        self.ticks += 1
-        now = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=self.ticks)
-        key = (user_id, thread_id)
-        row = self.rows.get(key) or Thread(
-            thread_id=thread_id, title=message, created_at=now, updated_at=now
-        )
-        self.rows[key] = row.model_copy(update={"updated_at": now})
-
-    async def recent(self, user_id, limit):
-        rows = [row for (owner, _), row in self.rows.items() if owner == user_id]
-        return sorted(rows, key=lambda row: row.updated_at, reverse=True)[:limit]
-
-    async def get(self, user_id, thread_id):
-        return self.rows.get((user_id, thread_id))
 
 
 class FakeModel(GenericFakeChatModel):
@@ -103,11 +74,11 @@ async def good_user(token):
 def make_client(replies, *, whoami=None):
     model = FakeModel(messages=iter(replies), prompts=[])
     assistant = Assistant(model, InMemorySaver())
-    ytsoar, threads = FakeYTSoar(whoami or good_user), MemoryThreads()
+    ytsoar = FakeYTSoar(whoami or good_user)
     services = Services(
         ytsoar=ytsoar,
-        chat=ChatService(ytsoar, threads, assistant),
-        threads=ThreadService(threads, assistant),
+        chat=ChatService(ytsoar, assistant),
+        threads=ThreadService(assistant),
     )
 
     @asynccontextmanager
@@ -215,22 +186,6 @@ def get(client, path, token="good"):
     return client.get(path, headers={"Authorization": f"Bearer {token}"})
 
 
-def test_threads_list_the_sessions_of_the_user_newest_first():
-    first, second = str(uuid.uuid4()), str(uuid.uuid4())
-    replies = [AIMessage("a"), AIMessage("b"), AIMessage("c"), AIMessage("d")]
-    client, _ = make_client(replies, whoami=as_user_id)
-    with client:
-        chat(client, {"thread_id": first, "message": "first question"}, token="user-1")
-        chat(client, {"thread_id": second, "message": "other"}, token="user-1")
-        chat(client, {"thread_id": str(uuid.uuid4()), "message": "not mine"}, token="user-2")
-        chat(client, {"thread_id": first, "message": "again"}, token="user-1")
-
-        listed = get(client, "/threads", token="user-1").json()
-
-    assert [t["thread_id"] for t in listed] == [first, second]
-    assert listed[0]["title"] == "first question"
-
-
 def test_thread_returns_the_saved_messages_without_the_tool_turns(thread_id):
     client, _ = make_client([call_tool("list_alerts"), AIMessage("There is one alert.")])
     with client:
@@ -249,43 +204,13 @@ def test_thread_of_another_user_is_not_found(thread_id):
     with client:
         chat(client, {"thread_id": thread_id, "message": "hi"}, token="user-1")
         assert get(client, f"/threads/{thread_id}", token="user-2").status_code == 404
-        assert get(client, "/threads", token="user-2").json() == []
 
 
-def test_threads_reject_a_missing_or_bad_token(thread_id):
+def test_thread_messages_reject_a_missing_or_bad_token(thread_id):
     client, _ = make_client([])
     with client:
-        assert client.get("/threads").status_code == 401
-        assert get(client, "/threads", token="bad").status_code == 401
+        assert client.get(f"/threads/{thread_id}").status_code == 401
         assert get(client, f"/threads/{thread_id}", token="bad").status_code == 401
-
-
-@pytest.mark.skipif(not os.getenv("TEST_AGENT_DATABASE_URL"), reason="needs a Postgres database")
-def test_postgres_threads_keep_the_title_and_move_a_used_thread_up():
-    async def run():
-        pool = AsyncConnectionPool(
-            os.environ["TEST_AGENT_DATABASE_URL"],
-            kwargs={"autocommit": True, "prepare_threshold": 0},
-            open=False,
-        )
-        await pool.open()
-        try:
-            store = ThreadRepository(pool)
-            await store.setup()
-            user, first, second = str(uuid.uuid4()), uuid.uuid4(), uuid.uuid4()
-            await store.touch(user, first, "first  question\nhere " + "x" * 100)
-            await store.touch(user, second, "second question")
-            await store.touch(user, first, "a later message")
-
-            listed = await store.recent(user, 10)
-            assert [t.thread_id for t in listed] == [first, second]
-            assert listed[0].title == ("first question here " + "x" * 100)[:80]
-            assert await store.recent(str(uuid.uuid4()), 10) == []
-            assert await store.get(str(uuid.uuid4()), first) is None
-        finally:
-            await pool.close()
-
-    asyncio.run(run())
 
 
 def test_ytsoar_client_turns_http_errors_into_domain_errors():

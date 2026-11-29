@@ -15,7 +15,6 @@ from core.dependencies.services import Services
 from core.exceptions.handlers import register_error_handlers
 from core.ytsoar import YTSoarClient
 from settings import Settings
-from threads.repository import ThreadRepository
 from threads.router import router as threads_router
 from threads.service import ThreadService
 
@@ -24,15 +23,13 @@ from threads.service import ThreadService
 async def live_services(settings: Settings) -> AsyncIterator[Services]:
     api = httpx.AsyncClient(base_url=settings.ytsoar_api_url, timeout=10)
     try:
-        async with open_database(settings.agent_database_url) as (pool, checkpointer):
-            repository = ThreadRepository(pool)
-            await repository.setup()
+        async with open_database(settings.agent_database_url) as checkpointer:
             assistant = Assistant(init_chat_model(settings.agent_model), checkpointer)
             ytsoar = YTSoarClient(api, f"{settings.ytsoar_api_url}/api/v1/mcp")
             yield Services(
                 ytsoar=ytsoar,
-                chat=ChatService(ytsoar, repository, assistant),
-                threads=ThreadService(repository, assistant),
+                chat=ChatService(ytsoar, assistant),
+                threads=ThreadService(assistant),
             )
     finally:
         await api.aclose()
