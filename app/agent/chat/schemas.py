@@ -9,7 +9,13 @@ class OpenRecord(BaseModel):
     id: UUID
 
 
+class Message(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
 class ChatRequest(BaseModel):
-    thread_id: UUID
     message: str = Field(min_length=1, max_length=8000)
+    # the earlier messages of the chat. The agent keeps nothing, so the caller sends them.
+    history: list[Message] = []
     context: OpenRecord | None = None

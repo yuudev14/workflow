@@ -1,10 +1,9 @@
-"""The entry point: it builds the services, joins the routers and registers the error handlers."""
+"""The entry point: it builds the services, joins the router and registers the error handlers."""
 
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
-import httpx
 from fastapi import FastAPI
 from langchain.chat_models import init_chat_model
 
@@ -15,24 +14,16 @@ from core.dependencies.services import Services
 from core.exceptions.handlers import register_error_handlers
 from core.ytsoar import YTSoarClient
 from settings import Settings
-from threads.router import router as threads_router
-from threads.service import ThreadService
 
 
 @asynccontextmanager
 async def live_services(settings: Settings) -> AsyncIterator[Services]:
-    api = httpx.AsyncClient(base_url=settings.ytsoar_api_url, timeout=10)
-    try:
-        async with open_database(settings.agent_database_url) as checkpointer:
-            assistant = Assistant(init_chat_model(settings.agent_model), checkpointer)
-            ytsoar = YTSoarClient(api, f"{settings.ytsoar_api_url}/api/v1/mcp")
-            yield Services(
-                ytsoar=ytsoar,
-                chat=ChatService(ytsoar, assistant),
-                threads=ThreadService(assistant),
-            )
-    finally:
-        await api.aclose()
+    ytsoar = YTSoarClient(f"{settings.ytsoar_api_url}/api/v1/mcp")
+    assistant = Assistant(init_chat_model(settings.agent_model))
+    async with open_database(settings.agent_database_url) as checkpointer:
+        yield Services(
+            ytsoar=ytsoar, chat=ChatService(ytsoar, assistant), checkpointer=checkpointer
+        )
 
 
 def create_app(services: Callable[[], AbstractAsyncContextManager[Services]]) -> FastAPI:
@@ -45,7 +36,6 @@ def create_app(services: Callable[[], AbstractAsyncContextManager[Services]]) ->
     app = FastAPI(title="YTSoar agent", lifespan=lifespan)
     register_error_handlers(app)
     app.include_router(chat_router)
-    app.include_router(threads_router)
 
     @app.get("/health")
     async def health() -> dict:

@@ -6,21 +6,19 @@ from typing import TYPE_CHECKING
 from fastapi import Request
 
 if TYPE_CHECKING:
+    from langgraph.checkpoint.base import BaseCheckpointSaver
+
     from chat.service import ChatService
     from core.ytsoar import YTSoarClient
-    from threads.service import ThreadService
 
 
 @dataclass
 class Services:
     ytsoar: "YTSoarClient"
     chat: "ChatService"
-    threads: "ThreadService"
+    # no route uses it yet: the chat is stateless, and the runs that pause for approval will use it
+    checkpointer: "BaseCheckpointSaver"
 
 
 def get_chat_service(request: Request) -> "ChatService":
     return request.app.state.services.chat
-
-
-def get_thread_service(request: Request) -> "ThreadService":
-    return request.app.state.services.threads

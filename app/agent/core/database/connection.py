@@ -1,4 +1,4 @@
-"""The agent database: the LangGraph checkpointer that keeps the chats."""
+"""The agent database: the LangGraph checkpointer for runs that pause, for example for approval."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager

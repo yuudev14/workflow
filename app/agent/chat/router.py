@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 
 from chat.schemas import ChatRequest
 from chat.service import ChatService, RecordNotLoaded
-from core.dependencies.auth import CurrentUser, current_user
+from core.dependencies.auth import bearer
 from core.dependencies.services import get_chat_service
 
 log = logging.getLogger("agent")
@@ -34,10 +34,10 @@ async def to_sse(events: AsyncIterator[dict]) -> AsyncIterator[str]:
 @router.post("/chat")
 async def chat(
     body: ChatRequest,
-    user: Annotated[CurrentUser, Depends(current_user)],
+    token: Annotated[str, Depends(bearer)],
     service: Annotated[ChatService, Depends(get_chat_service)],
 ) -> StreamingResponse:
-    events = await service.chat(user.id, user.token, body)
+    events = await service.chat(token, body)
     return StreamingResponse(
         to_sse(events),
         media_type="text/event-stream",
