@@ -7,9 +7,11 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"github.com/yuudev14/ytsoar/internal/adapters/http/middleware"
 	rest "github.com/yuudev14/ytsoar/internal/adapters/http/rests"
+	"github.com/yuudev14/ytsoar/internal/application/agentthreads"
 	"github.com/yuudev14/ytsoar/internal/domain"
 	"github.com/yuudev14/ytsoar/internal/logger"
 )
@@ -23,13 +25,14 @@ type AgentChat interface {
 }
 
 type AgentHandler struct {
-	logger logger.Logger
-	tokens AccessTokenIssuer
-	agent  AgentChat
+	logger  logger.Logger
+	tokens  AccessTokenIssuer
+	agent   AgentChat
+	threads *agentthreads.Service
 }
 
-func NewAgentHandler(log logger.Logger, tokens AccessTokenIssuer, agent AgentChat) *AgentHandler {
-	return &AgentHandler{logger: log, tokens: tokens, agent: agent}
+func NewAgentHandler(log logger.Logger, tokens AccessTokenIssuer, agent AgentChat, threads *agentthreads.Service) *AgentHandler {
+	return &AgentHandler{logger: log, tokens: tokens, agent: agent, threads: threads}
 }
 
 type OpenRecord struct {
@@ -49,6 +52,28 @@ func (h *AgentHandler) RegisterRoutes(
 	requirePermission middleware.PermissionMiddleware,
 ) {
 	route.POST("agent/chat", requirePermission(domain.ModuleAgent, domain.ActionExecute), h.Chat)
+	route.GET("agent/threads", requirePermission(domain.ModuleAgent, domain.ActionRead), h.ListThreads)
+}
+
+func (h *AgentHandler) ListThreads(c *gin.Context) {
+	response := rest.Response{C: c}
+
+	var query agentthreads.ListQuery
+	if ok, code, err := rest.BindQueryAndValidate(c, &query); !ok {
+		response.ResponseError(code, err)
+		return
+	}
+	user, ok := middleware.CurrentUser(c)
+	if !ok {
+		response.ResponseError(http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	list, err := h.threads.List(c.Request.Context(), user.ID, query)
+	if err != nil {
+		response.Fail(h.logger, err)
+		return
+	}
+	response.ResponseSuccess(list)
 }
 
 func (h *AgentHandler) Chat(c *gin.Context) {
@@ -62,6 +87,11 @@ func (h *AgentHandler) Chat(c *gin.Context) {
 	user, ok := middleware.CurrentUser(c)
 	if !ok {
 		response.ResponseError(http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	threadID, err := uuid.Parse(payload.ThreadID)
+	if err != nil {
+		response.ResponseError(http.StatusBadRequest, "thread_id must be a uuid")
 		return
 	}
 	body, err := json.Marshal(payload)
@@ -80,6 +110,11 @@ func (h *AgentHandler) Chat(c *gin.Context) {
 		return
 	}
 	defer stream.Close()
+
+	// the list must not stop a chat, so a failed save is only logged
+	if err := h.threads.Touch(c.Request.Context(), user.ID, threadID, payload.Message); err != nil {
+		h.logger.Errorw("could not save the chat session", "err", err)
+	}
 
 	c.Header("Content-Type", "text/event-stream")
 	c.Header("Cache-Control", "no-cache")

@@ -109,3 +109,70 @@ func TestAgentChat(t *testing.T) {
 		})
 	})
 }
+
+// chatOnce sends one chat that the fake agent finishes at once, and reads the whole stream.
+func chatOnce(t *testing.T, c *client, threadID, message string) {
+	t.Helper()
+	agentRelease <- struct{}{}
+	var buf bytes.Buffer
+	require.NoError(t, json.NewEncoder(&buf).Encode(J{"thread_id": threadID, "message": message}))
+	res := c.send(t, http.MethodPost, "/api/v1/agent/chat", &buf, "application/json")
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	_, _ = io.Copy(io.Discard, res.Body)
+	res.Body.Close()
+	<-agentTokens
+}
+
+func TestAgentThreads(t *testing.T) {
+	const path = "/api/v1/agent/threads"
+	newAgentUser := func(t *testing.T) *client {
+		roleID := admin(t).create(t, "/api/v1/roles", J{"name": unique("role"), "permissions": J{"agent": []string{"read", "execute"}}})["id"].(string)
+		_, user := newUser(t, roleID)
+		return user
+	}
+
+	t.Run("GET /api/v1/agent/threads", func(t *testing.T) {
+		t.Run("returns 403 without the agent read grant", func(t *testing.T) {
+			_, user := newUser(t)
+
+			user.expect(t, http.StatusForbidden, http.MethodGet, path, nil)
+		})
+
+		t.Run("returns 400 when the limit is above 200", func(t *testing.T) {
+			admin(t).expectAll(t, []request{
+				{"limit is above 200", http.MethodGet, path + "?limit=201", nil, http.StatusBadRequest},
+			})
+		})
+
+		t.Run("lists the sessions of the user, newest first, and keeps the first title", func(t *testing.T) {
+			user, other := newAgentUser(t), newAgentUser(t)
+			first, second := uuid.NewString(), uuid.NewString()
+			chatOnce(t, user, first, "first  question")
+			chatOnce(t, user, second, "other question")
+			chatOnce(t, user, first, "a later message")
+
+			page := user.get(t, path).(J)
+			assert.EqualValues(t, 2, page["total"])
+			sessions := items(page)
+			require.Len(t, sessions, 2)
+			assert.Equal(t, first, sessions[0].(J)["thread_id"])
+			assert.Equal(t, "first question", sessions[0].(J)["title"])
+			assert.Equal(t, second, sessions[1].(J)["thread_id"])
+
+			paged := user.get(t, path+"?limit=1&offset=1").(J)
+			assert.Equal(t, second, items(paged)[0].(J)["thread_id"])
+			assert.EqualValues(t, 2, paged["total"])
+
+			assert.EqualValues(t, 0, other.get(t, path).(J)["total"])
+		})
+
+		t.Run("saves no session when the agent is down", func(t *testing.T) {
+			user := newAgentUser(t)
+
+			user.expect(t, http.StatusBadGateway, http.MethodPost, "/api/v1/agent/chat", chatBody("down"))
+			<-agentTokens
+
+			assert.EqualValues(t, 0, user.get(t, path).(J)["total"])
+		})
+	})
+}

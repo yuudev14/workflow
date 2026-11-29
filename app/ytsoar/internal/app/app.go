@@ -30,6 +30,7 @@ import (
 	"github.com/yuudev14/ytsoar/internal/adapters/security"
 	"github.com/yuudev14/ytsoar/internal/adapters/templating"
 	"github.com/yuudev14/ytsoar/internal/adapters/ws"
+	"github.com/yuudev14/ytsoar/internal/application/agentthreads"
 	"github.com/yuudev14/ytsoar/internal/application/alerts"
 	"github.com/yuudev14/ytsoar/internal/application/auth"
 	"github.com/yuudev14/ytsoar/internal/application/connectors"
@@ -138,7 +139,8 @@ func NewAPI(ctx context.Context, cfg config.Config, appLogger logger.Logger, poo
 
 	scheduleHandler := handlers.NewScheduleHandler(appLogger, schedules.NewService(
 		appLogger, repository.NewScheduleRepositoryImpl(appLogger, queries, pool), orchestrator, playbookService, txManager))
-	agentHandler := handlers.NewAgentHandler(appLogger, authService, agent.NewClient(cfg.AgentURL))
+	agentThreadService := agentthreads.NewService(repository.NewAgentThreadRepositoryImpl(appLogger, queries, pool))
+	agentHandler := handlers.NewAgentHandler(appLogger, authService, agent.NewClient(cfg.AgentURL), agentThreadService)
 	mcpHandler := mcp.NewHandler(appLogger, mcp.Services{
 		Auth:      authService,
 		Alerts:    alertService,

@@ -171,6 +171,7 @@ func TestAgentRouteGrants(t *testing.T) {
 	}
 
 	assert.Equal(t, "agent.execute", grantFor(t, register, http.MethodPost, "/api/v1/agent/chat"))
+	assert.Equal(t, "agent.read", grantFor(t, register, http.MethodGet, "/api/v1/agent/threads"))
 }
 
 // SameSite=Lax protects only non-GET verbs, so a mutation on GET would be reachable

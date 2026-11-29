@@ -554,6 +554,14 @@ func (ns NullTriggerType) Value() (driver.Value, error) {
 	return string(ns.TriggerType), nil
 }
 
+type AgentThread struct {
+	UserID    pgtype.UUID      `json:"user_id"`
+	ThreadID  pgtype.UUID      `json:"thread_id"`
+	Title     string           `json:"title"`
+	CreatedAt pgtype.Timestamp `json:"created_at"`
+	UpdatedAt pgtype.Timestamp `json:"updated_at"`
+}
+
 type Alert struct {
 	ID            pgtype.UUID        `json:"id"`
 	Title         string             `json:"title"`

@@ -140,6 +140,8 @@ type Querier interface {
 	UpdateTaskStatus(ctx context.Context, arg UpdateTaskStatusParams) (TaskHistory, error)
 	UpdateTeam(ctx context.Context, arg UpdateTeamParams) (Team, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error)
+	// A known session keeps its first title and only moves up the list.
+	UpsertAgentThread(ctx context.Context, arg UpsertAgentThreadParams) error
 	// Dedup lives in the unique partial index alerts_open_fingerprint_idx, so the
 	// ON CONFLICT predicate must repeat that index's WHERE verbatim to target it.
 	// xmax is 0 only on a freshly inserted row, which is how the caller tells a new
