@@ -45,7 +45,7 @@ cd app/frontend && npm install && npm run dev
 
 Open http://localhost:9999. Create a playbook, add nodes and trigger it. The statuses appear live.
 
-Ports: API `:8080`, Postgres `:5433`, nginx `:9999`, Mailpit `:8025` (the invite and reset emails; `make dev` starts it too).
+Ports: API `:8081`, Postgres `:5433`, nginx `:9999`, Mailpit `:8025` (the invite and reset emails; `make dev` starts it too).
 
 ### The chat assistant
 

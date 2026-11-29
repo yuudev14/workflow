@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 // The browser tests run without nginx. The dev server then sends the API paths
 // to the API, the same as nginx does.
-const api = process.env.API_URL ?? "http://localhost:8080";
+const api = process.env.API_URL ?? "http://localhost:8081";
 const toApi = { target: api, rewrite: (p: string) => p.replace(/^\/[a-z]+-api/, "") };
 
 export default defineConfig({
