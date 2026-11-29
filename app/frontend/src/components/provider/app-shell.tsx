@@ -3,6 +3,7 @@ import React from "react";
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
+import AgentChat from "@/components/agent/AgentChat";
 import Header from "@/components/header/header";
 import { isPublicRoute } from "@/settings/routes";
 import PlaybookStatusProvider from "./playbook-status-provider";
@@ -23,6 +24,7 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         <SidebarInset>
           <Header />
           <div className="flex-1">{children}</div>
+          <AgentChat />
         </SidebarInset>
       </SidebarProvider>
     </PlaybookStatusProvider>

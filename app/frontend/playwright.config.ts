@@ -29,6 +29,8 @@ const backend = {
   CONNECTORS_DIR: path.resolve(import.meta.dirname, "../connectors"),
   SANDBOX_ADDR: "localhost:50062",
   SANDBOX_LISTEN_ADDR: ":50062",
+  // The fake agent of e2e/fake-agent.mjs.
+  AGENT_URL: "http://localhost:8091",
   // Less log output.
   APP_ENV: "production",
   GIN_MODE: "release",
@@ -75,6 +77,11 @@ export default defineConfig({
       command: "go run ./cmd/worker",
       cwd: backendDir,
       env: backend,
+    },
+    {
+      command: "node e2e/fake-agent.mjs",
+      port: 8091,
+      reuseExistingServer: !env.CI,
     },
     {
       command: "npm run dev",
