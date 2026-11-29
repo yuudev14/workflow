@@ -317,6 +317,18 @@ func TestVerifyAccessTokenRejectsForeignSecret(t *testing.T) {
 	assert.ErrorIs(t, err, auth.ErrInvalidCredentials)
 }
 
+func TestIssueAccessTokenIsAcceptedAndNeedsNoStore(t *testing.T) {
+	env := setupTest(t)
+	user := domain.AuthUser{ID: uuid.New(), Username: "alice"}
+
+	accessToken, err := env.service.IssueAccessToken(user)
+	require.NoError(t, err)
+
+	got, err := env.service.VerifyAccessToken(accessToken)
+	require.NoError(t, err)
+	assert.Equal(t, user, got)
+}
+
 func TestVerifyAccessTokenAcceptsIssuedToken(t *testing.T) {
 	env := setupTest(t)
 	user := activeUser()

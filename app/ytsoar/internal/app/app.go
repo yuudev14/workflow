@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/yuudev14/ytsoar/db"
+	"github.com/yuudev14/ytsoar/internal/adapters/agent"
 	"github.com/yuudev14/ytsoar/internal/adapters/connectorstore"
 	"github.com/yuudev14/ytsoar/internal/adapters/depsinstall"
 	"github.com/yuudev14/ytsoar/internal/adapters/grpcserver"
@@ -137,6 +138,7 @@ func NewAPI(ctx context.Context, cfg config.Config, appLogger logger.Logger, poo
 
 	scheduleHandler := handlers.NewScheduleHandler(appLogger, schedules.NewService(
 		appLogger, repository.NewScheduleRepositoryImpl(appLogger, queries, pool), orchestrator, playbookService, txManager))
+	agentHandler := handlers.NewAgentHandler(appLogger, authService, agent.NewClient(cfg.AgentURL))
 	mcpHandler := mcp.NewHandler(appLogger, mcp.Services{
 		Auth:      authService,
 		Alerts:    alertService,
@@ -157,6 +159,7 @@ func NewAPI(ctx context.Context, cfg config.Config, appLogger logger.Logger, poo
 		alertHandler,
 		incidentHandler,
 		scheduleHandler,
+		agentHandler,
 		hub,
 		mcpHandler,
 		middleware.Auth(appLogger, authService),
