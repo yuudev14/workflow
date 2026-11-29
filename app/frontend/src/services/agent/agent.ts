@@ -1,6 +1,7 @@
 import settings from "@/settings";
-import { refreshSession } from "@/services/common/client";
-import { ChatEvent, ChatRequest } from "./agent.schema";
+import apiClient, { refreshSession } from "@/services/common/client";
+import { EntryResponse } from "@/services/common/schema";
+import { ChatEvent, ChatRequest, Thread, ThreadDetail } from "./agent.schema";
 
 export class AgentError extends Error {
   constructor(public status: number) {
@@ -28,6 +29,17 @@ const parseBlock = (block: string): ChatEvent | null => {
 
 export default class AgentService {
   private static URL = settings.BASE_URL.AUTH_SERVICE_API + "/api/v1/agent/chat";
+  private static THREADS_URL = settings.BASE_URL.AUTH_SERVICE_API + "/api/v1/agent/threads";
+
+  public static getThreads = async (): Promise<EntryResponse<Thread>> => {
+    const res = await apiClient.get(this.THREADS_URL);
+    return res.data;
+  };
+
+  public static getThread = async (id: string): Promise<ThreadDetail> => {
+    const res = await apiClient.get(`${this.THREADS_URL}/${id}`);
+    return res.data;
+  };
 
   private static post = (body: ChatRequest, signal: AbortSignal) =>
     fetch(this.URL, {

@@ -15,3 +15,14 @@ export type ChatEvent =
   | { type: "tool"; name: string; status: "success" | "error" }
   | { type: "done" }
   | { type: "error"; message: string };
+
+export type Thread = {
+  thread_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ThreadDetail = Thread & {
+  messages: { role: "user" | "assistant"; content: string; created_at: string }[];
+};

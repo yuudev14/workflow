@@ -20,6 +20,22 @@ test.describe("assistant panel", () => {
     await expect(page.getByText(`Opened alert ${alert.id}.`)).toBeVisible();
   });
 
+  test("opens an old chat from the list after a reload and starts a new one", async ({ page }) => {
+    const alert = await newAlert(page.request);
+    await page.goto(`/alerts/${alert.id}`);
+    await ask(page, "Old question");
+    await expect(page.getByText(`Opened alert ${alert.id}.`)).toBeVisible();
+
+    await page.reload();
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await page.getByRole("button", { name: "Chats" }).click();
+    await page.getByRole("button", { name: "Old question" }).click();
+
+    await expect(page.getByText(`Opened alert ${alert.id}.`)).toBeVisible();
+    await page.getByRole("button", { name: "New chat" }).click();
+    await expect(page.getByText("Old question", { exact: true })).toHaveCount(0);
+  });
+
   test("shows the error message of the stream", async ({ page }) => {
     const alert = await newAlert(page.request);
     await page.goto(`/alerts/${alert.id}`);
