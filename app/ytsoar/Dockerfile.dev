@@ -17,7 +17,8 @@ FROM dev-base AS dev-worker
 FROM dev-base AS dev-api
 RUN go install github.com/pressly/goose/v3/cmd/goose@latest
 RUN apk add --no-cache python3 py3-pip nodejs-current npm
-COPY entrypoint.sh /entrypoint.sh
+# --chmod: git can store the file with no execute bit, and COPY keeps the mode
+COPY --chmod=755 entrypoint.sh /entrypoint.sh
 ENTRYPOINT ["/entrypoint.sh"]
 
 # nodejs-current, not nodejs: .ts connectors need type stripping (Node >= 23.6).
@@ -31,7 +32,8 @@ ENV NODE_PATH=/opt/ytsoar/harness/node_modules
 # One process (cmd/dev): api + worker + sandbox.
 FROM dev-sandbox AS dev
 RUN go install github.com/pressly/goose/v3/cmd/goose@latest
-COPY entrypoint.sh /entrypoint.sh
+# --chmod: git can store the file with no execute bit, and COPY keeps the mode
+COPY --chmod=755 entrypoint.sh /entrypoint.sh
 ENTRYPOINT ["/entrypoint.sh"]
 
 # Used by docker/debug.docker-compose.yml.
