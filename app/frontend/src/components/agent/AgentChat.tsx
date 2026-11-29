@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { matchPath, useLocation } from "react-router";
 import Markdown from "react-markdown";
-import { MessageSquare, SendHorizontal, Wrench } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { History, MessageSquare, Plus, SendHorizontal, Wrench } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -43,6 +44,25 @@ const errorText = (err: unknown): string => {
   return "The assistant is not available.";
 };
 
+const ChatList = ({ onPick }: { onPick: (id: string) => void }) => {
+  const { data, isPending, isError } = useQuery({ queryKey: ["agent-threads"], queryFn: AgentService.getThreads });
+
+  if (isPending && !isError) return <p className="text-sm text-muted-foreground">Loading...</p>;
+  if (isError) return <p role="alert" className="text-sm text-destructive">The chats could not load.</p>;
+  if (data.entries.length === 0) return <p className="text-sm text-muted-foreground">No chats yet.</p>;
+  return (
+    <ul className="space-y-1">
+      {data.entries.map((thread) => (
+        <li key={thread.thread_id}>
+          <Button variant="ghost" className="h-auto w-full justify-start whitespace-normal text-left" onClick={() => onPick(thread.thread_id)}>
+            {thread.title}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
 // The state lives here and not in the sheet, so closing the panel does not stop an answer.
 // The parent gives a new key for each record, so a new record starts a new chat.
 const ChatSession = ({ record }: { record: OpenRecord }) => {
@@ -50,7 +70,10 @@ const ChatSession = ({ record }: { record: OpenRecord }) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const [threadId] = useState(() => crypto.randomUUID());
+  const [threadId, setThreadId] = useState<string>(() => crypto.randomUUID());
+  const [showList, setShowList] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const queryClient = useQueryClient();
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
@@ -63,6 +86,25 @@ const ChatSession = ({ record }: { record: OpenRecord }) => {
     setMessages((all) =>
       all.map((m, i) => (i === all.length - 1 && m.role === "assistant" ? change(m) : m)),
     );
+
+  const startChat = (id: string, saved: Message[]) => {
+    setThreadId(id);
+    setMessages(saved);
+    setLoadError("");
+    setShowList(false);
+  };
+
+  const openChat = async (id: string) => {
+    try {
+      const thread = await AgentService.getThread(id);
+      const saved = thread.messages.map((m): Message =>
+        m.role === "user" ? { role: "user", text: m.content } : { role: "assistant", text: m.content, tools: [] },
+      );
+      startChat(id, saved);
+    } catch {
+      setLoadError("The messages could not load.");
+    }
+  };
 
   const send = async () => {
     const message = draft.trim();
@@ -101,6 +143,7 @@ const ChatSession = ({ record }: { record: OpenRecord }) => {
       updateAnswer((a) => ({ ...a, error: errorText(err) }));
     } finally {
       setBusy(false);
+      void queryClient.invalidateQueries({ queryKey: ["agent-threads"] });
     }
   };
 
@@ -115,15 +158,29 @@ const ChatSession = ({ record }: { record: OpenRecord }) => {
         <SheetHeader className="border-b p-4">
           <SheetTitle>Assistant</SheetTitle>
           <SheetDescription>Ask a question about this {record.type}.</SheetDescription>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => setShowList((v) => !v)}>
+              <History /> Chats
+            </Button>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => startChat(crypto.randomUUID(), [])}>
+              <Plus /> New chat
+            </Button>
+          </div>
         </SheetHeader>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
-          {messages.length === 0 && (
+          {loadError && (
+            <p role="alert" className="text-sm text-destructive">
+              {loadError}
+            </p>
+          )}
+          {showList && <ChatList onPick={(id) => void openChat(id)} />}
+          {!showList && messages.length === 0 && (
             <p className="text-sm text-muted-foreground">
               The assistant reads the data that you can see. It cannot change anything.
             </p>
           )}
-          {messages.map((m, i) =>
+          {!showList && messages.map((m, i) =>
             m.role === "user" ? (
               <div key={i} className="ml-8 whitespace-pre-wrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">
                 {m.text}
