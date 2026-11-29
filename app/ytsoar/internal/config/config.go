@@ -63,6 +63,9 @@ type Config struct {
 
 	SandboxListenAddr string
 
+	// AgentURL is where the chat route sends a message (the agent service).
+	AgentURL string
+
 	// ConnectorsDir is the unified connectors tree (a directory named "connectors" with
 	// <id>/{info.json, connector.py|connector.ts|connector.js}). The API serves the
 	// metadata, and the sandbox runs from it. Empty disables connectors.
@@ -120,6 +123,7 @@ func LoadFrom(dest string) Config {
 		SMTPFrom:     getEnvOr("SMTP_FROM", "ytsoar@localhost"),
 
 		SandboxAddr:       getEnvOr("SANDBOX_ADDR", "localhost:50052"),
+		AgentURL:          getEnvOr("AGENT_URL", "http://localhost:8000"),
 		SandboxListenAddr: getEnvOr("SANDBOX_LISTEN_ADDR", ":50052"),
 		ConnectorsDir:     getEnvOr("CONNECTORS_DIR", ""),
 

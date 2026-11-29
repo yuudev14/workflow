@@ -81,6 +81,7 @@ services:
       - AIR_POLL=true
       - AIR_WATCH_TMOUT=500ms
       - CONNECTORS_DIR=/opt/ytsoar/connectors
+      - AGENT_URL=http://ytsoar_agent:8000
       - APP_ENV=development
       # Dev-only secret. APP_ENV=production refuses to start with this value.
       - JWT_SECRET=dev-secret

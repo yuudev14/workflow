@@ -294,21 +294,33 @@ func (s *Service) PermissionsFor(ctx context.Context, userID uuid.UUID) (domain.
 	return s.roles.ListPermissionsForUser(ctx, userID)
 }
 
+// IssueAccessToken makes a short access token for a user who is already signed in. The agent
+// gets it, so RBAC applies to each tool call. It is not stored, and it has no refresh token.
+func (s *Service) IssueAccessToken(user domain.AuthUser) (string, error) {
+	accessToken, _, err := s.signAccess(user.ID, user.Username, s.now())
+	return accessToken, err
+}
+
+func (s *Service) signAccess(id uuid.UUID, username string, now time.Time) (string, time.Time, error) {
+	exp := now.Add(s.cfg.AccessTokenTTL)
+	accessToken, err := token.GenerateToken(jwt.MapClaims{
+		"sub":      id.String(),
+		"username": username,
+		"typ":      typeAccess,
+		"iat":      now.Unix(),
+		"exp":      exp.Unix(),
+		"jti":      uuid.NewString(),
+	}, s.cfg.JWTSecret)
+	return accessToken, exp, err
+}
+
 // issuePair signs the access and refresh tokens and stores the refresh hash. Every login
 // path ends here, so a session looks the same for password, Keycloak or LDAP.
 func (s *Service) issuePair(ctx context.Context, user domain.User) (TokenPair, error) {
 	now := s.now()
-	accessExp := now.Add(s.cfg.AccessTokenTTL)
 	refreshExp := now.Add(s.cfg.RefreshTokenTTL)
 
-	accessToken, err := token.GenerateToken(jwt.MapClaims{
-		"sub":      user.ID.String(),
-		"username": user.Username,
-		"typ":      typeAccess,
-		"iat":      now.Unix(),
-		"exp":      accessExp.Unix(),
-		"jti":      uuid.NewString(),
-	}, s.cfg.JWTSecret)
+	accessToken, accessExp, err := s.signAccess(user.ID, user.Username, now)
 	if err != nil {
 		return TokenPair{}, err
 	}

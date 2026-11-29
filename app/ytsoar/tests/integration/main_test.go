@@ -78,6 +78,9 @@ func run(m *testing.M, dbURL string) int {
 	cfg.AdminUsername, cfg.AdminPassword = adminUsername, adminPassword
 	cfg.ConnectorsDir = connectorsDir
 	cfg.SMTPHost, cfg.SMTPPort = fakeSMTP()
+	agent := fakeAgent()
+	defer agent.Close()
+	cfg.AgentURL = agent.URL
 	gin.SetMode(gin.TestMode)
 	router, err := app.NewAPI(ctx, cfg, logger.NewNop(), pool)
 	if err != nil {

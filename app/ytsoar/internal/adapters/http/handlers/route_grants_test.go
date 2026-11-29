@@ -164,6 +164,15 @@ func TestAdminRouteGrants(t *testing.T) {
 	}
 }
 
+func TestAgentRouteGrants(t *testing.T) {
+	h := &AgentHandler{}
+	register := func(g *gin.RouterGroup, p middleware.PermissionMiddleware) {
+		h.RegisterRoutes(g, p)
+	}
+
+	assert.Equal(t, "agent.execute", grantFor(t, register, http.MethodPost, "/api/v1/agent/chat"))
+}
+
 // SameSite=Lax protects only non-GET verbs, so a mutation on GET would be reachable
 // cross-site. This test checks the rule, so review does not have to.
 func TestNoMutationIsExposedOverGET(t *testing.T) {

@@ -29,6 +29,7 @@ func NewRouter(
 	alertHandler *handlers.AlertHandler,
 	incidentHandler *handlers.IncidentHandler,
 	scheduleHandler *handlers.ScheduleHandler,
+	agentHandler *handlers.AgentHandler,
 	hub *ws.Hub,
 	mcpHandler http.Handler,
 	authMW gin.HandlerFunc,
@@ -72,6 +73,7 @@ func NewRouter(
 	alertHandler.RegisterRoutes(protected, requirePermission)
 	incidentHandler.RegisterRoutes(protected, requirePermission)
 	scheduleHandler.RegisterRoutes(protected, requirePermission)
+	agentHandler.RegisterRoutes(protected, requirePermission)
 
 	app.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
