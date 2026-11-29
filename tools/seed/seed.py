@@ -31,7 +31,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scenarios  # noqa: E402
 
-API = os.environ.get("YTSOAR_API", "http://localhost:8080").rstrip("/")
+API = os.environ.get("YTSOAR_API", "http://localhost:8081").rstrip("/")
 USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
 PASSWORD = os.environ.get("ADMIN_PASSWORD", "password")
 MIN_X, MIN_Y = 60, 100

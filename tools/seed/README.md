@@ -19,7 +19,7 @@ Python stdlib only: no venv, no `requirements.txt`. Run it on the host.
    are `admin` / `admin123!`; override with env vars if yours differ:
 
    ```bash
-   export YTSOAR_API=http://localhost:8080
+   export YTSOAR_API=http://localhost:8081
    export ADMIN_USERNAME=admin
    export ADMIN_PASSWORD='admin123!'
    ```

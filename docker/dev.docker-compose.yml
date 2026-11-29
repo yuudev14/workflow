@@ -66,7 +66,7 @@ services:
     # more than WORKER_STOP_GRACE_SECONDS, so running playbooks can be cancelled and saved before Docker kills the worker
     stop_grace_period: 60s
     ports:
-      - "8080:8080"
+      - "8081:8080"
     volumes:
       - ../app/ytsoar:/app
       # unified connectors tree: the API is its only writer (metadata now,
