@@ -47,6 +47,16 @@ Open http://localhost:9999. Create a playbook, add nodes and trigger it. The sta
 
 Ports: API `:8080`, Postgres `:5433`, nginx `:9999`, Mailpit `:8025` (the invite and reset emails; `make dev` starts it too).
 
+### The chat assistant
+
+The assistant needs a model and its key. Copy `app/agent/.env.sample` to `app/agent/.env` and fill it in. It works with OpenAI, with any service that has the OpenAI API (set `OPENAI_BASE_URL`), and with Anthropic. The model must support streaming and tool calling. After a change, recreate the agent:
+
+```bash
+docker compose -f docker/dev.docker-compose.yml up -d --force-recreate ytsoar_agent
+```
+
+The agent has its own database. Postgres makes it only on an empty volume. On an old volume, run `make agent-db` once.
+
 In dev, one Go program (`cmd/dev`) runs the api, the worker and the sandbox in one process. One `air` builds it again after each change. This mode is for dev only: the sandbox can read the database settings. Production runs the three programs apart.
 
 - `make start-split` runs the three programs in three containers, as in production (`docker/split.docker-compose.yml`).
