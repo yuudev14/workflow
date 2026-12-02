@@ -180,7 +180,7 @@ func TestPythonConnectorRuntimeRejectsMisnamedTree(t *testing.T) {
 // the same way it does for every other python connector.
 func TestConditionConnector(t *testing.T) {
 	requireJinja2(t)
-	runner, err := localexec.NewPythonConnectorRuntime(logger.NewNop(), "../../../../../connectors", config.DefaultPythonMemoryLimitMB)
+	runner, err := localexec.NewPythonConnectorRuntime(logger.NewNop(), "../../../../connectors", config.DefaultPythonMemoryLimitMB)
 	require.NoError(t, err)
 
 	run := func(t *testing.T, operation string, cases any) (map[string]any, error) {

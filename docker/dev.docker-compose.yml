@@ -71,7 +71,7 @@ services:
       - ../app/ytsoar:/app
       # unified connectors tree: the API is its only writer (metadata now,
       # uploads later)
-      - ../app/connectors:/opt/ytsoar/connectors
+      - ../app/ytsoar/connectors:/opt/ytsoar/connectors
     environment:
       - DB_USER=postgres
       - DB_PASSWORD=password

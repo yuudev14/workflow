@@ -16,11 +16,11 @@ score = 10  ->  {"result": "else"}
 
 The node always returns the same shape: `{"result": "<case id>"}` or `{"result": "else"}`.
 
-The connector id is `condition`. It is a normal **Python connector** (`app/connectors/condition/connector.py`). It runs in the **sandbox**, like every other Python connector.
+The connector id is `condition`. It is a normal **Python connector** (`app/ytsoar/connectors/condition/connector.py`). It runs in the **sandbox**, like every other Python connector.
 
 ## 2. The two operations
 
-The editor data is in `app/connectors/condition/info.json`.
+The editor data is in `app/ytsoar/connectors/condition/info.json`.
 
 ### `switch` (simple)
 

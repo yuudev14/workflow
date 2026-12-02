@@ -9,7 +9,7 @@ This skill is for this project. The reader is new to the codebase. They know Rea
 
 ## Steps
 
-1. **Read the real code first.** Use Grep and Read on `app/ytsoar`, `app/connectors`, `app/frontend`, the migrations in `app/ytsoar/db/migrations` and the tests. Never write from memory. When a claim is risky (a default, a limit, a difference between two tools), run a small check to confirm it.
+1. **Read the real code first.** Use Grep and Read on `app/ytsoar`, `app/ytsoar/connectors`, `app/frontend`, the migrations in `app/ytsoar/db/migrations` and the tests. Never write from memory. When a claim is risky (a default, a limit, a difference between two tools), run a small check to confirm it.
 2. **One doc for each topic, in `docs/<topic>.md`.** Use a kebab-case name. If a doc for the topic exists (`worker-guide.md`, `river-guide.md`, `runtime-resolver.md`, `auth.md`, `database.md`, and so on), update it. Do not add a new file when an existing one fits.
 3. **Use this structure.**
    - Title and 2 or 3 sentences: what the page explains.

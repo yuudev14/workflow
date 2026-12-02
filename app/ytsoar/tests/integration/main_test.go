@@ -92,7 +92,7 @@ func run(m *testing.M, dbURL string) int {
 
 	// The worker and the sandbox use the connectors of the repository.
 	runCfg := cfg
-	runCfg.ConnectorsDir = must(filepath.Abs("../../../connectors"))
+	runCfg.ConnectorsDir = must(filepath.Abs("../../connectors"))
 	runCfg.SandboxAddr = freeAddr()
 	runCfg.NodeTimeout = stepTimeout
 	sandbox, err := app.NewSandbox(runCfg, logger.NewNop())

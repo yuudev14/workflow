@@ -70,6 +70,7 @@ jobs:
             docker build --target "$target" -t "ytsoar/$target:ci" app/ytsoar
           done
           docker build -t ytsoar/agent:ci app/agent
+          docker build -f app/ytsoar/Dockerfile.buildio -t ytsoar/buildio:ci app/ytsoar
 
   agent-test:
     runs-on: ubuntu-24.04

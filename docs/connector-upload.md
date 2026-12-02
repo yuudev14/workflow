@@ -7,7 +7,7 @@ This page explains how a user uploads a connector as a zip file, and what happen
 A connector is a folder. It has the editor data and the code. The folder name is the connector id.
 
 ```
-app/connectors/my_connector/
+app/ytsoar/connectors/my_connector/
 ├── info.json          # name, id, runtime, operations, fields for the editor
 ├── connector.py       # runtime "python"  (or connector.ts / connector.js for "node")
 ├── requirements.txt   # python libraries (optional)

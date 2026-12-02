@@ -97,6 +97,8 @@ Do not run `make dev` together with `make start-dev` or `make rebuild-containers
 
 Two files build the backend images. `app/ytsoar/Dockerfile.dev` has the dev stages. They are `dev` (one process), `dev-api`, `dev-worker`, `dev-sandbox` and `debug`. `app/ytsoar/Dockerfile` has the production stages. They are `api`, `worker` and `sandbox`. One `build` stage compiles the three binaries for them.
 
+`app/ytsoar/Dockerfile.buildio` makes one image for Build.io. The default command runs the migrations and the api. Set the command of the other process types to `worker` and `sandbox`. Set `SANDBOX_ADDR` to the address of the sandbox process.
+
 ## How it works
 
 The system has four parts. Three parts are Go programs. They come from one module (`github.com/yuudev14/ytsoar`). The fourth part is the React frontend (Vite).
@@ -164,10 +166,10 @@ The split is about trust, not language. Code that uses credentials runs in Go, o
 
 ## Writing connectors
 
-Connectors are in `app/connectors/<id>/`. A new connector works on the next run. You do not need to restart.
+Connectors are in `app/ytsoar/connectors/<id>/`. A new connector works on the next run. You do not need to restart.
 
 ```
-app/connectors/my_connector/
+app/ytsoar/connectors/my_connector/
 ├── info.json          # editor data; "runtime": "python" | "node"
 ├── connector.py       # python …
 │   # from connectors.core.connector import Connector
@@ -194,9 +196,9 @@ Each language uses the same shape. Write a class that extends the base class in 
 - `params` - The parameters of the task. The system already applied the templates.
 - `operation` - The operation name from `info.json`.
 
-If a connector has both `connector.ts` and `connector.js`, the system uses the `.ts` file. TypeScript must use only erasable syntax. Do not use enums, namespaces or parameter properties. To check the syntax, run `npx tsc --noEmit` in `app/connectors`.
+If a connector has both `connector.ts` and `connector.js`, the system uses the `.ts` file. TypeScript must use only erasable syntax. Do not use enums, namespaces or parameter properties. To check the syntax, run `npx tsc --noEmit` in `app/ytsoar/connectors`.
 
-**To start a new connector**, copy a template: `app/connectors/sample` (Python), `sample_js` (JavaScript) or `sample_ts` (TypeScript). You can also upload a zip file with `POST /api/v1/connectors` (multipart field `file`). The API validates the zip file, installs its dependencies and records an audit row. `DELETE /api/v1/connectors/<id>` removes the connector.
+**To start a new connector**, copy a template: `app/ytsoar/connectors/sample` (Python), `sample_js` (JavaScript) or `sample_ts` (TypeScript). You can also upload a zip file with `POST /api/v1/connectors` (multipart field `file`). The API validates the zip file, installs its dependencies and records an audit row. `DELETE /api/v1/connectors/<id>` removes the connector.
 
 Python connectors call an outside API with `self.http(method, url, ...)`. It raises on an HTTP error, and with `missing_ok=True` a 404 returns `None`. Put a `test_connector.py` (stdlib `unittest` and `unittest.mock`) in the folder. Run all of them in `app` with `python3 -m unittest connectors/*/test_connector.py`. CI runs the same command.
 
@@ -306,7 +308,7 @@ Then press F5 in VS Code. Choose `Attach to ytsoar_api (docker)` in `.vscode/lau
 
 ```
 app/ytsoar/        Go backend - cmd/{api,worker,sandbox,dev}, internal/, db/
-app/connectors/    connector tree (python + js/ts + code-node metadata)
+  connectors/      connector tree (python + js/ts + code-node metadata)
 app/frontend/      Vite + React visual editor
 app/nginx/         reverse proxy (:9999)
 app/proto/         connector_runtime.proto (worker <-> sandbox contract)

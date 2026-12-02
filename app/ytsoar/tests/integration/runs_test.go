@@ -126,7 +126,7 @@ func TestRuns(t *testing.T) {
 
 	t.Run("a connector step", func(t *testing.T) {
 		t.Run("gets its config from the database", func(t *testing.T) {
-			code, out := c.upload(t, "/api/v1/connectors?replace=true", zipDir(t, "../../../connectors/sample"))
+			code, out := c.upload(t, "/api/v1/connectors?replace=true", zipDir(t, "../../connectors/sample"))
 			require.Equal(t, http.StatusCreated, code, out)
 			name := unique("run")
 			c.create(t, "/api/v1/connectors/sample/configs", J{"name": name, "config": J{"server_url": "https://from-db", "api_key": "k"}})
@@ -147,7 +147,7 @@ func TestRuns(t *testing.T) {
 				_, _ = w.Write([]byte("ok"))
 			}))
 			defer hook.Close()
-			code, out := c.upload(t, "/api/v1/connectors?replace=true", zipDir(t, "../../../connectors/slack"))
+			code, out := c.upload(t, "/api/v1/connectors?replace=true", zipDir(t, "../../connectors/slack"))
 			require.Equal(t, http.StatusCreated, code, out)
 			c.create(t, "/api/v1/connectors/slack/configs", J{"name": unique("hook"), "config": J{"webhook_url": hook.URL}})
 

@@ -49,7 +49,7 @@ flowchart LR
     TREE -- "reads" --> SB["Sandbox<br/>imports the libraries"]
 ```
 
-- **Docker dev** (`make rebuild-containers`): one container shares `app/connectors` with the host.
+- **Docker dev** (`make rebuild-containers`): one container shares `app/ytsoar/connectors` with the host.
 - **Split** (`make start-split`): the API writes. The sandbox mounts the tree **read-only**.
 - **`make dev`** (no backend container): `pip` and `npm` run on your computer. Compiled libraries match your OS, and the sandbox is on your computer too. So it works.
 - **Production images:** the `api` image has Python and Node with `pip` and `npm`. The `sandbox` image removes `pip` and `npm`. In production, the two must share a volume. A plan (issue #25) will move the install out of the API.

@@ -215,7 +215,7 @@ func TestNodeJSSnippetRuntimeTimeoutKillsProcess(t *testing.T) {
 // tests use the real class discovery and templating, not a fake. The code is TypeScript,
 // and plain-JS connectors reach it through the 1-line connector.js shim (an extensionless
 // require never finds .ts), so the temp tree copies both files.
-const realTSCore = "../../../../../connectors/core/connector.ts"
+const realTSCore = "../../../../connectors/core/connector.ts"
 
 const jsCoreShim = `module.exports = require("./connector.ts");`
 

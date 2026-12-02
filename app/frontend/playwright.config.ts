@@ -26,7 +26,7 @@ const backend = {
   CORS_ORIGINS: "http://localhost:3000",
   FRONTEND_URL: "http://localhost:3000",
   AUTH_PUBLIC_URL: "http://localhost:3000/auth-api",
-  CONNECTORS_DIR: path.resolve(import.meta.dirname, "../connectors"),
+  CONNECTORS_DIR: path.resolve(import.meta.dirname, "../ytsoar/connectors"),
   SANDBOX_ADDR: "localhost:50062",
   SANDBOX_LISTEN_ADDR: ":50062",
   // The fake agent of e2e/fake-agent.mjs.

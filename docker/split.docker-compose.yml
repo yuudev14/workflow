@@ -38,7 +38,7 @@ services:
     volumes:
       - ../app/ytsoar:/app
       # read-only: go builtin connectors load their TOML configs from here
-      - ../app/connectors:/opt/ytsoar/connectors:ro
+      - ../app/ytsoar/connectors:/opt/ytsoar/connectors:ro
     environment:
       - DB_USER=postgres
       - DB_PASSWORD=password
@@ -83,7 +83,7 @@ services:
     volumes:
       - ../app/ytsoar:/app
       # unified connectors tree, read-only: the sandbox only executes from it
-      - ../app/connectors:/opt/ytsoar/connectors:ro
+      - ../app/ytsoar/connectors:/opt/ytsoar/connectors:ro
     # The sandbox has no DB_* settings. It holds no credentials.
     environment:
       - AIR_POLL=true

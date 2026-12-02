@@ -8,7 +8,10 @@ export
 .PHONY: harness-deps
 
 
+# Docker sets DB_*, and the .env of `make dev` must not replace them
+ifndef DB_HOST
 -include .env
+endif
 
 DATABASE_URL := postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)?sslmode=disable
 MIGRATIONS_DIR := db/migrations

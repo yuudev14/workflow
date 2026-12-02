@@ -70,16 +70,16 @@ func TestConnectors(t *testing.T) {
 			assert.Equal(t, http.StatusBadRequest, code)
 		})
 		t.Run("installs a connector from a zip", func(t *testing.T) {
-			code, out := c.upload(t, base, zipDir(t, "../../../connectors/sample_js"))
+			code, out := c.upload(t, base, zipDir(t, "../../connectors/sample_js"))
 			require.Equal(t, http.StatusCreated, code, out)
 		})
 		t.Run("returns 409 when the connector exists", func(t *testing.T) {
-			code, out := c.upload(t, base, zipDir(t, "../../../connectors/sample_js"))
+			code, out := c.upload(t, base, zipDir(t, "../../connectors/sample_js"))
 			assert.Equal(t, http.StatusConflict, code)
 			assert.Contains(t, toJSON(out), "sample_js")
 		})
 		t.Run("replaces the connector with replace=true", func(t *testing.T) {
-			code, out := c.upload(t, base+"?replace=true", zipDir(t, "../../../connectors/sample_js"))
+			code, out := c.upload(t, base+"?replace=true", zipDir(t, "../../connectors/sample_js"))
 			assert.Equal(t, http.StatusCreated, code, out)
 		})
 	})
@@ -97,7 +97,7 @@ func TestConnectors(t *testing.T) {
 	})
 
 	t.Run("/connectors/:id/configs", func(t *testing.T) {
-		code, out := c.upload(t, base+"?replace=true", zipDir(t, "../../../connectors/sample"))
+		code, out := c.upload(t, base+"?replace=true", zipDir(t, "../../connectors/sample"))
 		require.Equal(t, http.StatusCreated, code, out)
 		configs := base + "/sample/configs"
 		prod := c.create(t, configs, J{"name": unique("prod"), "config": J{"server_url": "https://prod", "api_key": "secret"}})

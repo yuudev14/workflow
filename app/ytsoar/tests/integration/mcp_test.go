@@ -45,7 +45,7 @@ func TestMCP(t *testing.T) {
 	playbookID := newPlaybook(t, c)
 	run, _ := runPlaybook(t, c, []J{step("boom", "code_snippet_py", "raise Exception('boom')")}, J{"start": []string{"boom"}})
 	runID := run["id"].(string)
-	code, out := c.upload(t, "/api/v1/connectors?replace=true", zipDir(t, "../../../connectors/sample_js"))
+	code, out := c.upload(t, "/api/v1/connectors?replace=true", zipDir(t, "../../connectors/sample_js"))
 	require.Equal(t, http.StatusCreated, code, out)
 	t.Cleanup(func() { c.expect(t, http.StatusNoContent, http.MethodDelete, "/api/v1/connectors/sample_js", nil) })
 
