@@ -27,4 +27,4 @@ RUN printf '%s\n' '#!/bin/sh' \
     && chmod 755 /usr/local/bin/sandbox
 USER ytsoar
 # CMD, not ENTRYPOINT, so a process type can replace it
-CMD ["sh", "-c", "goose -dir /migrations postgres \"postgres://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?sslmode=disable\" up && HTTP_ADDR=:${PORT:-8080} exec api"]
+CMD ["sh", "-c", "HTTP_ADDR=:${PORT:-8080} exec api"]

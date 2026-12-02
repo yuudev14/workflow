@@ -97,7 +97,7 @@ Do not run `make dev` together with `make start-dev` or `make rebuild-containers
 
 Two files build the backend images. `app/ytsoar/Dockerfile.dev` has the dev stages. They are `dev` (one process), `dev-api`, `dev-worker`, `dev-sandbox` and `debug`. `app/ytsoar/Dockerfile` has the production stages. They are `api`, `worker` and `sandbox`. One `build` stage compiles the three binaries for them.
 
-`app/ytsoar/Dockerfile.buildio` makes one image for Build.io. The default command runs the migrations and the api. Set the command of the other process types to `worker` and `sandbox`. Set `SANDBOX_ADDR` to the address of the sandbox process.
+`app/ytsoar/Dockerfile.buildio` makes one image for Build.io. The default command runs the api. It does not run the migrations. Set the command of the other process types to `worker` and `sandbox`. Set `SANDBOX_ADDR` to the address of the sandbox process.
 
 ## How it works
 
