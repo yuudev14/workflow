@@ -19,13 +19,12 @@ COPY db/migrations /migrations
 # the api writes uploaded connectors here
 COPY --chown=ytsoar connectors /opt/ytsoar/connectors
 # Build.io gives each process type the same config vars, and user code must not see the secrets
-COPY --chmod=755 <<'EOF' /usr/local/bin/sandbox
-#!/bin/sh
-exec env -i PATH="$PATH" NODE_PATH="$NODE_PATH" CONNECTORS_DIR="$CONNECTORS_DIR" \
-    LOGGER_MODE="$LOGGER_MODE" SANDBOX_LISTEN_ADDR="$SANDBOX_LISTEN_ADDR" \
-    NODE_MEMORY_LIMIT_MB="$NODE_MEMORY_LIMIT_MB" PYTHON_MEMORY_LIMIT_MB="$PYTHON_MEMORY_LIMIT_MB" \
-    ytsoar-sandbox
-EOF
+RUN printf '%s\n' '#!/bin/sh' \
+    'exec env -i PATH="$PATH" NODE_PATH="$NODE_PATH" CONNECTORS_DIR="$CONNECTORS_DIR" \' \
+    'LOGGER_MODE="$LOGGER_MODE" SANDBOX_LISTEN_ADDR="$SANDBOX_LISTEN_ADDR" \' \
+    'NODE_MEMORY_LIMIT_MB="$NODE_MEMORY_LIMIT_MB" PYTHON_MEMORY_LIMIT_MB="$PYTHON_MEMORY_LIMIT_MB" \' \
+    'ytsoar-sandbox' > /usr/local/bin/sandbox \
+    && chmod 755 /usr/local/bin/sandbox
 USER ytsoar
 # CMD, not ENTRYPOINT, so a process type can replace it
 CMD ["sh", "-c", "goose -dir /migrations postgres \"postgres://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?sslmode=disable\" up && HTTP_ADDR=:${PORT:-8080} exec api"]
